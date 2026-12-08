@@ -1,10 +1,12 @@
+from app.catalog_cache import cached_view
 from app.domain.contracts import DEMOS
-from app.domain.engine import evaluate
+from app.domain.conversation import ROLE_LEVEL
+from app.domain.engine import run
 from app.errors import BusinessError, Missing
 from app.jsoncodec import dump, object_value
 from app.policies import get
 from app.postings import lookup
-from app.releases import active, checked_snapshot
+from app.releases import active
 
 
 def context_for(actor, current, query):
@@ -20,7 +22,9 @@ def execute(query, rows, policy, context):
     if sum(len(str(key)) for key in query) > 1500 or len(dump(query).encode("utf-8")) > 16000:
         raise BusinessError("Query exceeds its size limit")
     try:
-        result = object_value(evaluate(query, rows, policy, context), "result")
+        # rows 是调用方给定的显式记录集（预检/样例路径），按全可见级别处理，
+        # 由调用方自行决定是否已做角色过滤。
+        result = object_value(run(query, rows, policy, context, access_level=2), "result")
         items = result.get("items")
         if not isinstance(items, list) or any(not isinstance(item, dict) or
              not isinstance(item.get("id"), str) or not item["id"] for item in items):
@@ -36,13 +40,16 @@ def live_search(db, query, actor):
     current = active(db)
     if current is None:
         raise Missing("Publish a catalog before searching")
-    rows = checked_snapshot(db, current)
+    # 整版快照与索引按 generation 缓存：建议、依据和引文全部来自同一完整发布。
+    view = cached_view(db, current)
     policy = get(db, current["revision"])
     context = context_for(actor, current, query)
     label = query.get("text", "") or ""
     if isinstance(label, str):
         context["lexical_ids"] = lookup(db, current["generation"], label)
-    result = execute(query, [body for _, _, body in rows], policy, context)
+    rows = [body for _, _, body in view.rows]
+    result = run(query, rows, policy, context, index=view.index,
+                 access_level=ROLE_LEVEL.get(actor.role, 0))
     return {**result, "generation": current["generation"], "revision": current["revision"],
             "snapshot": current["checksum"]}
 

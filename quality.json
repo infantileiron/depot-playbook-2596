@@ -99,6 +99,7 @@
     {
       "name": "领域检索与履约",
       "paths": [
+        "app/catalog_cache.py",
         "app/service.py",
         "app/search.py",
         "app/domain/contracts.py",
@@ -116,7 +117,15 @@
         "tests/test_domain.py::PlaybookTests.test_paragraph_visibility_increments_version_only_for_changed_paragraph",
         "tests/test_domain.py::PlaybookTests.test_review_race_and_editor_access",
         "tests/test_domain.py::PlaybookTests.test_redacts_internal_identifier_even_if_contacts_redaction_disabled",
-        "tests/test_domain.py::PlaybookTests.test_query_cannot_impersonate_higher_role"
+        "tests/test_domain.py::PlaybookTests.test_query_cannot_impersonate_higher_role",
+        "tests/test_guidance.py::CompoundGuidanceTests.test_compound_query_returns_ordered_two_step_guidance_with_citations",
+        "tests/test_guidance.py::CompoundGuidanceTests.test_compound_items_reference_the_same_complete_release",
+        "tests/test_guidance.py::CompoundGuidanceTests.test_viewer_falls_back_to_visible_clause_without_leaking_inspection",
+        "tests/test_guidance.py::CompoundGuidanceTests.test_single_clause_queries_keep_their_original_answers",
+        "tests/test_guidance.py::CompoundGuidanceTests.test_scoring_matches_legacy_per_role_frequencies",
+        "tests/test_guidance.py::ReleaseViewCacheTests.test_cache_reuses_one_view_per_generation_and_sees_new_release",
+        "tests/test_guidance.py::ReleaseViewCacheTests.test_cache_evicts_oldest_generations_beyond_limit",
+        "tests/test_guidance.py::ReleaseViewCacheTests.test_twenty_four_concurrent_queries_meet_p95_budget_at_two_thousand_rows"
       ]
     }
   ],
@@ -156,6 +165,22 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "多条款问句回退到通用预约说明或只并列丢两条原文，借用人拿不到明确先后",
+      "test": "tests/test_guidance.py::CompoundGuidanceTests.test_compound_query_returns_ordered_two_step_guidance_with_citations"
+    },
+    {
+      "risk": "复合答复泄露角色不可见条款的正文或出处",
+      "test": "tests/test_guidance.py::CompoundGuidanceTests.test_viewer_falls_back_to_visible_clause_without_leaking_inspection"
+    },
+    {
+      "risk": "扩馆到 2000 段后全量重算导致 24 并发查询越过 300 毫秒 p95 预算",
+      "test": "tests/test_guidance.py::ReleaseViewCacheTests.test_twenty_four_concurrent_queries_meet_p95_budget_at_two_thousand_rows"
+    },
+    {
+      "risk": "扩馆并发或中断恢复让单次答复混用不同发布代次的建议、依据和引文",
+      "test": "tests/test_guidance.py::ReleaseViewCacheTests.test_cache_reuses_one_view_per_generation_and_sees_new_release"
     }
   ]
 }
